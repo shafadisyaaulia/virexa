@@ -1,237 +1,74 @@
-// components/LabSimulator.tsx
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Camera, Hand, Video, RefreshCw, Layers, Check, X, VideoOff,
-         Beaker, Droplets, AlertTriangle, ShieldCheck, Volume2, VolumeX,
-         FlaskConical, BookOpen, Lightbulb, ClipboardList } from 'lucide-react';
+import { Camera, RefreshCw, Beaker, ArrowRight, User, Brain, Award, FileText, Trash2 } from 'lucide-react';
 import * as tf from '@tensorflow/tfjs';
 import * as tmImage from '@teachablemachine/image';
-import VisualisasiOrgan from './VisualisasiOrgan'; // Import komponen baru
+import VisualisasiOrgan from './VisualisasiOrgan'; 
 
 const MODEL_URL = "https://teachablemachine.withgoogle.com/models/zgMrK9Ovj/";
 
-const DAFTAR_BAHAN: Record<string, {
-  nama: string; warnaHex: string; pH: number; aman: boolean; icon: string;
-  jenisZat: string; senyawaDominan: string; dampakTubuh: string;
-  warnaCampuran: string; hipotesis: string;
-}> = {
-  'Susu Sapi':     { nama: 'Susu Sapi',        warnaHex: '#F3F4F6', pH: 6.6, aman: true,  icon: '🥛', jenisZat: 'Hampir Netral', senyawaDominan: 'Kasein, Laktosa, Ca²⁺', dampakTubuh: 'Aman dikonsumsi. Mendukung kesehatan tulang dan sistem pencernaan.', warnaCampuran: 'rgba(243,244,246,0.95)', hipotesis: 'pH susu ≈ 6.6 karena mengandung asam laktat ringan dari fermentasi alami.' },
-  'Cuka Apel':     { nama: 'Cuka Apel',         warnaHex: '#F59E0B', pH: 3.2, aman: false, icon: '🍎', jenisZat: 'Asam Kuat',    senyawaDominan: 'CH₃COOH (Asam Asetat)', dampakTubuh: 'Berbahaya jika dikonsumsi berlebihan. Merusak email gigi dan iritasi lambung.', warnaCampuran: 'rgba(245,158,11,0.7)', hipotesis: 'pH cuka ≈ 3.2 karena asam asetat melepas banyak ion H⁺ dalam air.' },
-  'Minuman Cola':  { nama: 'Minuman Cola',      warnaHex: '#7F1D1D', pH: 2.5, aman: false, icon: '🥤', jenisZat: 'Asam Sangat Kuat', senyawaDominan: 'H₃PO₄ + CO₂ → H₂CO₃', dampakTubuh: 'Konsumsi rutin merusak email gigi, meningkatkan risiko osteoporosis, dan merangsang asam lambung.', warnaCampuran: 'rgba(127,29,29,0.75)', hipotesis: 'pH cola ≈ 2.5 karena asam fosfat dan karbonat melepas H⁺ sangat banyak.' },
-  'Yogurt':        { nama: 'Yogurt Fermentasi', warnaHex: '#FEF3C7', pH: 4.0, aman: true,  icon: '🍦', jenisZat: 'Asam Sedang',  senyawaDominan: 'C₃H₆O₃ (Asam Laktat)', dampakTubuh: 'Aman secukupnya. Probiotik baik untuk pencernaan. Tetap perlu dibatasi bagi penderita maag.', warnaCampuran: 'rgba(254,243,199,0.9)', hipotesis: 'pH yogurt ≈ 4.0 karena bakteri fermentasi menghasilkan asam laktat.' },
-  'Air Kelapa':    { nama: 'Air Kelapa',        warnaHex: '#D1FAE5', pH: 6.2, aman: true,  icon: '🥥', jenisZat: 'Hampir Netral', senyawaDominan: 'Elektrolit: K⁺, Na⁺, Mg²⁺', dampakTubuh: 'Sangat aman. Menghidrasi dan menyeimbangkan elektrolit tubuh.', warnaCampuran: 'rgba(209,250,229,0.85)', hipotesis: 'pH air kelapa ≈ 6.2 karena kandungan elektrolit alami yang menyeimbangkan asam-basa.' },
-  'Air Murni':     { nama: 'Air Murni',         warnaHex: '#BAE6FD', pH: 7.0, aman: true,  icon: '💧', jenisZat: 'Netral',        senyawaDominan: 'H₂O', dampakTubuh: 'Aman dan penting untuk kehidupan. pH netral ideal untuk tubuh.', warnaCampuran: 'rgba(186,230,253,0.7)', hipotesis: 'pH air murni = 7.0 karena konsentrasi H⁺ dan OH⁻ seimbang sempurna.' },
+const DAFTAR_BAHAN = {
+  'Susu Sapi':       { nama: 'Susu Sapi',        warnaHex: '#F3F4F6', pH: 6.6, aman: true,  icon: '🥛', jenisZat: 'Hampir Netral', senyawaDominan: 'Kasein, Laktosa, Ca²⁺', dampakTubuh: 'Aman dikonsumsi.', warnaCampuran: 'rgba(243,244,246,0.95)', hipotesis: 'pH susu ≈ 6.6 karena mengandung asam laktat ringan.' },
+  'Cuka Apel':       { nama: 'Cuka Apel',        warnaHex: '#F59E0B', pH: 3.2, aman: false, icon: '🍎', jenisZat: 'Asam Kuat',    senyawaDominan: 'CH₃COOH (Asam Asetat)', dampakTubuh: 'Merusak email gigi dan lambung.', warnaCampuran: 'rgba(245,158,11,0.7)', hipotesis: 'pH cuka ≈ 3.2 karena asam asetat melepas banyak ion H⁺.' },
+  'Minuman Cola':    { nama: 'Minuman Cola',      warnaHex: '#7F1D1D', pH: 2.5, aman: false, icon: '🥤', jenisZat: 'Asam Sangat Kuat', senyawaDominan: 'H₃PO₄ + CO₂', dampakTubuh: 'Merangsang asam lambung tinggi.', warnaCampuran: 'rgba(127,29,29,0.75)', hipotesis: 'pH cola ≈ 2.5 karena adanya asam fosfat.' },
+  'Yogurt':        { nama: 'Yogurt Fermentasi', warnaHex: '#FEF3C7', pH: 4.0, aman: true,  icon: '🍦', jenisZat: 'Asam Sedang',  senyawaDominan: 'Asam Laktat', dampakTubuh: 'Probiotik baik untuk usus.', warnaCampuran: 'rgba(254,243,199,0.9)', hipotesis: 'pH yogurt ≈ 4.0 akibat fermentasi bakteri.' },
+  'Air Kelapa':    { nama: 'Air Kelapa',        warnaHex: '#D1FAE5', pH: 6.2, aman: true,  icon: '🥥', jenisZat: 'Hampir Netral', senyawaDominan: 'Elektrolit K⁺, Na⁺', dampakTubuh: 'Menghidrasi cairan tubuh.', warnaCampuran: 'rgba(209,250,229,0.85)', hipotesis: 'pH air kelapa netral karena kaya mineral alkali.' },
+  'Air Murni':     { nama: 'Air Murni',         warnaHex: '#BAE6FD', pH: 7.0, aman: true,  icon: '💧', jenisZat: 'Netral',        senyawaDominan: 'H₂O', dampakTubuh: 'Sangat aman bagi ginjal.', warnaCampuran: 'rgba(186,230,253,0.7)', hipotesis: 'pH air murni = 7.0 karena ion H⁺ dan OH⁻ seimbang.' },
 };
 
-function campurWarna(hexColors: string[]): string {
+function campurWarna(hexColors) {
   if (!hexColors.length) return '#BAE6FD';
-  const p = (h: string) => ({ r: parseInt(h.slice(1,3),16), g: parseInt(h.slice(3,5),16), b: parseInt(h.slice(5,7),16) });
+  const p = (h) => ({ r: parseInt(h.slice(1,3),16), g: parseInt(h.slice(3,5),16), b: parseInt(h.slice(5,7),16) });
   const s = hexColors.map(p).reduce((a,c)=>({r:a.r+c.r,g:a.g+c.g,b:a.b+c.b}),{r:0,g:0,b:0});
   const n = hexColors.length;
-  const h = (v: number) => Math.round(v/n).toString(16).padStart(2,'0');
+  const h = (v) => Math.round(v/n).toString(16).padStart(2,'0');
   return `#${h(s.r)}${h(s.g)}${h(s.b)}`;
 }
-function hitungPH(pHList: number[]): number {
+
+function hitungPH(pHList) {
   if (!pHList.length) return 7;
   return pHList.reduce((a,b)=>a+b,0)/pHList.length;
 }
-function pHKesimpulan(pH: number, aman: boolean): { teks: string; warna: string; bg: string } {
-  if (!aman)     return { teks: '⚠️ CAMPURAN BERBAHAYA — Tidak aman dikonsumsi!', warna: '#991B1B', bg: '#FEF2F2' };
-  if (pH < 4)    return { teks: '🔴 SANGAT ASAM — Berbahaya bagi organ lambung', warna: '#DC2626', bg: '#FFF0F0' };
-  if (pH < 6)    return { teks: '🟠 ASAM — Perlu pembatasan konsumsi', warna: '#EA580C', bg: '#FFF7ED' };
-  if (pH <= 8)   return { teks: '🟢 RELATIF AMAN — Mendekati netral', warna: '#065F46', bg: '#F0FDF4' };
-  return          { teks: '🔵 BASA — Tidak baik untuk dikonsumsi', warna: '#1E40AF', bg: '#EFF6FF' };
-}
 
-function bicara(teks: string) {
-  if (!('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(teks);
-  u.lang = 'id-ID'; u.rate = 0.95; u.pitch = 1.0; u.volume = 1;
-  window.speechSynthesis.speak(u);
-}
+const SOAL_ASAM = [
+  { q: "Senyawa dominan apa yang menyebabkan cuka apel bersifat asam kuat?", a: ["CH3COOH (Asam Asetat)", "H2O", "Ca2+"], c: 0 },
+  { q: "Mengapa minuman cola memiliki kadar keasaman ekstrem mencapai pH 2.5?", a: ["Mengandung kasein", "Mengandung Asam Fosfat (H3PO4)", "Bersifat basa"], c: 1 }
+];
 
-interface FeedbackData {
-  bahan: string; pH: number; jenisZat: string; senyawa: string; dampak: string; hipotesis: string; aman: boolean;
-}
-
-function FeedbackPopup({ data, onClose, onTuang, suaraAktif }: { data: FeedbackData; onClose: () => void; onTuang: () => void; suaraAktif: boolean }) {
-  const [activeTab, setActiveTab] = useState<'info'|'hipotesis'|'dampak'>('info');
-
-  useEffect(() => {
-    if (suaraAktif) {
-      bicara(`${data.bahan} terdeteksi. pH senilai ${data.pH.toFixed(1)}. Silakan pelajari data zat atau langsung tuangkan.`);
-    }
-  }, [data.bahan]);
-
-  const tabs: { id: 'info'|'hipotesis'|'dampak'; label: string; icon: string }[] = [
-    { id: 'info', label: 'Info Zat', icon: '🔬' },
-    { id: 'hipotesis', label: 'Hipotesis', icon: '💡' },
-    { id: 'dampak', label: 'Dampak Tubuh', icon: '🫀' },
-  ];
-
-  const pHColor = data.pH < 4 ? '#EF4444' : data.pH < 6.5 ? '#F97316' : data.pH <= 7.5 ? '#10B981' : '#3B82F6';
-
-  return (
-    <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-      <div style={{ backgroundColor: '#fff', borderRadius: '24px', width: '100%', maxWidth: '440px', overflow: 'hidden', boxShadow: '0 24px 60px rgba(0,0,0,0.3)' }}>
-        <div style={{ padding: '22px 24px 16px', background: data.aman ? 'linear-gradient(135deg, #F0FDF4, #DCFCE7)' : 'linear-gradient(135deg, #FEF2F2, #FEE2E2)', borderBottom: '1px solid #F0F0F0' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <span style={{ fontSize: '40px' }}>{DAFTAR_BAHAN[data.bahan]?.icon}</span>
-              <div>
-                <div style={{ fontSize: '11px', fontWeight: '700', color: data.aman ? '#059669' : '#DC2626', textTransform: 'uppercase' }}>
-                  {data.aman ? '✅ AMAN DIKONSUMSI' : '⚠️ KHAS ASAM/REAKTIF'}
-                </div>
-                <div style={{ fontSize: '20px', fontWeight: '900', color: '#111', marginTop: '2px' }}>{data.bahan}</div>
-                <div style={{ fontSize: '12px', color: '#6B7280' }}>{data.jenisZat}</div>
-              </div>
-            </div>
-            <div style={{ width: '56px', height: '56px', borderRadius: '50%', backgroundColor: pHColor, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
-              <div style={{ fontSize: '16px', fontWeight: '900', color: '#fff', fontFamily: 'monospace' }}>{data.pH.toFixed(1)}</div>
-              <div style={{ fontSize: '8px', color: 'rgba(255,255,255,0.8)', fontWeight: '700' }}>pH</div>
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', borderBottom: '1px solid #F0F0F0', backgroundColor: '#FAFAFA' }}>
-          {tabs.map(t => (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} style={{ flex: 1, padding: '12px 4px', fontSize: '11px', fontWeight: '700', border: 'none', cursor: 'pointer', backgroundColor: 'transparent', color: activeTab === t.id ? '#6366F1' : '#9CA3AF', borderBottom: activeTab === t.id ? '2px solid #6366F1' : '2px solid transparent' }}>
-              {t.icon} {t.label}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ padding: '20px 24px', minHeight: '120px' }}>
-          {activeTab === 'info' && (
-            <div>
-              <div style={{ marginBottom: '14px' }}>
-                <div style={{ fontSize: '10px', fontWeight: '700', color: '#9CA3AF', textTransform: 'uppercase', marginBottom: '4px' }}>Senyawa Kimia Dominan</div>
-                <div style={{ fontFamily: 'monospace', fontSize: '14px', fontWeight: '800', color: '#6366F1', backgroundColor: '#EEF2FF', padding: '8px 12px', borderRadius: '8px', display: 'inline-block' }}>
-                  {data.senyawa}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '10px', fontWeight: '700', color: '#9CA3AF', textTransform: 'uppercase', marginBottom: '6px' }}>Posisi Indikator pH</div>
-                <div style={{ position: 'relative', height: '12px', borderRadius: '6px', background: 'linear-gradient(to right, #EF4444, #F97316, #EAB308, #22C55E, #3B82F6, #8B5CF6)' }}>
-                  <div style={{ position: 'absolute', top: '50%', left: `${(data.pH/14)*100}%`, transform: 'translate(-50%,-50%)', width: '18px', height: '18px', backgroundColor: '#fff', border: `3px solid ${pHColor}`, borderRadius: '50%' }} />
-                </div>
-              </div>
-            </div>
-          )}
-          {activeTab === 'hipotesis' && (
-            <div style={{ backgroundColor: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '12px', padding: '14px 16px' }}>
-              <div style={{ fontSize: '11px', fontWeight: '700', color: '#92400E', marginBottom: '4px' }}>Dugaan Ilmiah (LKPD)</div>
-              <p style={{ fontSize: '13px', color: '#78350F', margin: 0, fontStyle: 'italic' }}>"{data.hipotesis}"</p>
-            </div>
-          )}
-          {activeTab === 'dampak' && (
-            <div style={{ backgroundColor: data.aman ? '#F0FDF4' : '#FEF2F2', border: `1px solid ${data.aman ? '#A7F3D0' : '#FECACA'}`, borderRadius: '12px', padding: '14px 16px' }}>
-              <div style={{ fontSize: '11px', fontWeight: '700', color: data.aman ? '#065F46' : '#991B1B', marginBottom: '4px' }}>Dampak Anatomi Organ</div>
-              <p style={{ fontSize: '13px', color: data.aman ? '#047857' : '#B91C1C', margin: 0 }}>{data.dampak}</p>
-            </div>
-          )}
-        </div>
-
-        <div style={{ padding: '0 24px 20px', display: 'flex', gap: '8px' }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '12px', backgroundColor: '#F3F4F6', color: '#374151', border: 'none', borderRadius: '12px', fontWeight: '700', cursor: 'pointer' }}>
-            Batal
-          </button>
-          <button onClick={onTuang} style={{ flex: 2, padding: '12px', background: 'linear-gradient(135deg, #6366F1, #7C3AED)', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '700', cursor: 'pointer', boxShadow: '0 4px 14px rgba(99,102,241,0.3)' }}>
-            Tuang ke Tabung ⚗️
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function HasilCampuranPopup({ bahanList, pH, warna, onClose, suaraAktif }: {
-  bahanList: string[]; pH: number; warna: string; onClose: () => void; suaraAktif: boolean;
-}) {
-  const aman = bahanList.map(n => DAFTAR_BAHAN[n]).every(d => d?.aman);
-  const k = pHKesimpulan(pH, aman);
-
-  useEffect(() => {
-    if (suaraAktif) {
-      bicara(`Hasil reaksi kimia selesai. Tingkat keasaman akhir berada pada skala ${pH.toFixed(1)}.`);
-    }
-  }, []);
-
-  return (
-    <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-      <div style={{ backgroundColor: '#fff', borderRadius: '24px', width: '100%', maxWidth: '440px', overflow: 'hidden', boxShadow: '0 24px 60px rgba(0,0,0,0.3)' }}>
-        <div style={{ padding: '24px', background: `linear-gradient(135deg, ${warna}44, ${warna}11)`, borderBottom: '1px solid #F0F0F0', textAlign: 'center' }}>
-          <div style={{ fontSize: '36px' }}>🧪</div>
-          <div style={{ fontSize: '18px', fontWeight: '900', color: '#111', marginTop: '6px' }}>
-            {bahanList.map(n => DAFTAR_BAHAN[n]?.icon).join(' + ')}
-          </div>
-          <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px' }}>{bahanList.join(' + ')}</div>
-        </div>
-
-        <div style={{ padding: '20px 24px' }}>
-          <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-            <div style={{ fontSize: '11px', fontWeight: '700', color: '#9CA3AF', textTransform: 'uppercase' }}>pH Akhir Reaksi</div>
-            <div style={{ fontSize: '48px', fontWeight: '900', color: pH < 4.5 ? '#EF4444' : '#10B981', fontFamily: 'monospace' }}>{pH.toFixed(1)}</div>
-          </div>
-
-          <div style={{ backgroundColor: k.bg, border: `1px solid ${k.warna}40`, borderRadius: '12px', padding: '12px', marginBottom: '16px' }}>
-            <p style={{ fontSize: '13px', fontWeight: '700', color: k.warna, margin: 0, textAlign: 'center' }}>{k.teks}</p>
-          </div>
-
-          {/* Integrasi Visualisasi Organ di dalam Hasil Akhir */}
-          <VisualisasiOrgan bahanList={bahanList} pH={pH} />
-        </div>
-
-        <div style={{ padding: '0 24px 20px' }}>
-          <button onClick={onClose} style={{ width: '100%', padding: '13px', backgroundColor: '#6366F1', color: '#fff', border: 'none', borderRadius: '12px', fontWeight: '700', cursor: 'pointer' }}>
-            Lanjutkan Eksperimen
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+const SOAL_BASA = [
+  { q: "Kandungan mineral apa pada air kelapa yang menjaga keseimbangan elektrolit?", a: ["Kation Kalium (K+) & Magnesium", "Asam Asetat", "Zat Besi Karat"], c: 0 },
+  { q: "Berapakah nilai pH air murni yang seimbang sempurna?", a: ["pH 2.5", "pH 4.0", "pH 7.0"], c: 2 }
+];
 
 export default function LabSimulator() {
-  const [mode, setMode] = useState<'camera' | 'dragdrop'>('camera');
+  const [step, setStep] = useState(1); 
+  const [siswaNama, setSiswaNama] = useState('');
+  const [siswaKelas, setSiswaKelas] = useState('');
+  const [materiPilihan, setMateriPilihan] = useState(null);
+  const [materiSelesai, setMateriSelesai] = useState({ asam: false, basa: false });
+  const [jawabanKuis, setJawabanKuis] = useState({});
+  const [skorPretest, setSkorPretest] = useState(null);
+  const [jawabanLKPD, setJawabanLKPD] = useState({ analisis: '', kesimpulan: '' });
+
+  // --- STATE SIMULATOR PRAKTIKUM ---
+  const [mode, setMode] = useState('camera'); 
   const [cameraActive, setCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const [modelLoaded, setModelLoaded] = useState(false);
-  const [aiPrediction, setAiPrediction] = useState('Arahkan kartu ke kamera...');
-  const [suaraAktif, setSuaraAktif] = useState(true);
-
-  const [feedbackData, setFeedbackData] = useState<FeedbackData | null>(null);
-  const [showHasilCampuran, setShowHasilCampuran] = useState(false);
-  const [kandidatUntukTuang, setKandidatUntukTuang] = useState<string | null>(null);
-
-  const [bahanList, setBahanList] = useState<string[]>([]);
+  const [cameraError, setCameraError] = useState(null);
+  const [aiPrediction, setAiPrediction] = useState('Arahkan kartu...');
+  const [bahanList, setBahanList] = useState([]);
   const [warnaCampuran, setWarnaCampuran] = useState('#BAE6FD');
   const [pHCampuran, setPHCampuran] = useState(7.0);
-  const [isBubbling, setIsBubbling] = useState(false);
+  const [feedbackData, setFeedbackData] = useState(null);
+  const [showHasilCampuran, setShowHasilCampuran] = useState(false);
 
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const modelRef = useRef<tmImage.CustomMobileNet | null>(null);
-  const animRef = useRef<number | null>(null);
-  
-  // Ref kunci untuk mengatasi bug salah angkat kartu bertubi-tubi
-  const lastScannedRef = useRef<string | null>(null);
-  const isPopupOpenRef = useRef<boolean>(false);
-  const bahanListRef = useRef<string[]>([]);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const modelRef = useRef(null);
+  const animRef = useRef(null);
+  const lastScannedRef = useRef(null);
 
   const MAX = 3;
-  const isEmpty = bahanList.length === 0;
-  const isFull = bahanList.length >= MAX;
-
-  useEffect(() => { 
-    isPopupOpenRef.current = !!feedbackData || showHasilCampuran; 
-  }, [feedbackData, showHasilCampuran]);
-
-  useEffect(() => { 
-    bahanListRef.current = bahanList; 
-  }, [bahanList]);
 
   useEffect(() => {
     if (!bahanList.length) { setWarnaCampuran('#BAE6FD'); setPHCampuran(7.0); return; }
@@ -241,251 +78,393 @@ export default function LabSimulator() {
   }, [bahanList]);
 
   useEffect(() => {
-    async function load() {
+    async function loadModel() {
       try {
         await tf.ready();
         modelRef.current = await tmImage.load(`${MODEL_URL}model.json`, `${MODEL_URL}metadata.json`);
-        setModelLoaded(true);
-      } catch { setCameraError("Model AI gagal dimuat."); }
+      } catch (e) { console.error("Model AI gagal dimuat", e); }
     }
-    load();
-    return () => { if (animRef.current) cancelAnimationFrame(animRef.current); };
+    loadModel();
   }, []);
 
   const loopAI = useCallback(async () => {
     if (!videoRef.current || !modelRef.current || !streamRef.current) return;
     try {
-      // Hanya prediksi jika popup sedang tertutup dan tabung reaksi belum penuh
-      if (videoRef.current.readyState === 4 && !isPopupOpenRef.current && {bahanListRef}.current.length < MAX) {
+      if (videoRef.current.readyState === 4 && !feedbackData && !showHasilCampuran && bahanList.length < MAX) {
         const preds = await modelRef.current.predict(videoRef.current);
+        if (!preds || preds.length === 0) return;
+
         let best = 0, label = 'Kosong';
-        preds.forEach(p => { if (p.probability > best) { best = p.probability; label = p.className; } });
-        
+        preds.forEach((p) => { if (p.probability > best) { best = p.probability; label = p.className; } });
+
         if (best > 0.85 && label !== 'Kosong') {
-          setAiPrediction(`${label} (${Math.round(best * 100)}%)`);
-          
-          // Mencegah trigger berulang jika kartu yang diangkat masih sama dengan scan terakhir
-          if (lastScannedRef.current !== label && !bahanListRef.current.includes(label)) {
-            const d = DAFTAR_BAHAN[label];
+          let targetKey = label;
+          if (label.toLowerCase().includes('soda') || label.toLowerCase().includes('cola')) {
+            targetKey = 'Minuman Cola';
+          }
+
+          setAiPrediction(`${targetKey} (${Math.round(best * 100)}%)`);
+
+          if (lastScannedRef.current !== targetKey && !bahanList.includes(targetKey)) {
+            const d = DAFTAR_BAHAN[targetKey];
             if (d) {
-              lastScannedRef.current = label; // Kunci label kartu ini
-              setFeedbackData({ 
-                bahan: label, pH: d.pH, jenisZat: d.jenisZat, 
-                senyawa: d.senyawaDominan, dampak: d.dampakTubuh, 
-                hipotesis: d.hipotesis, aman: d.aman 
-              });
-              setKandidatUntukTuang(label);
+              lastScannedRef.current = targetKey;
+              setFeedbackData({ bahan: targetKey, pH: d.pH, jenisZat: d.jenisZat, senyawa: d.senyawaDominan, dampak: d.dampakTubuh, hipotesis: d.hipotesis, aman: d.aman });
             }
           }
         } else {
-          if (label === 'Kosong' || best < 0.5) {
-            lastScannedRef.current = null; // Buka kembali kunci jika tidak ada objek
-          }
+          if (label === 'Kosong' || best < 0.5) lastScannedRef.current = null;
           setAiPrediction('Arahkan kartu ke kamera...');
         }
       }
     } catch (e) { console.error(e); }
     if (streamRef.current && mode === 'camera') animRef.current = requestAnimationFrame(loopAI);
-  }, [mode]);
+  }, [mode, feedbackData, showHasilCampuran, bahanList]);
 
   const aktifkanKamera = async () => {
-    setCameraError(null);
     try {
-      if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop());
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
       streamRef.current = stream;
       setCameraActive(true);
       setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          videoRef.current.play().then(() => { if (modelRef.current) loopAI(); }).catch(console.error);
+          videoRef.current.play().then(() => loopAI()).catch(console.error);
         }
       }, 150);
-    } catch { setCameraError('Kamera tidak dapat diakses.'); setCameraActive(false); }
+    } catch { setCameraError('Kamera tidak bisa diakses.'); }
   };
 
-  const matikanKamera = useCallback(() => {
+  const matikanKamera = () => {
     if (animRef.current) cancelAnimationFrame(animRef.current);
     if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop());
-    if (videoRef.current) videoRef.current.srcObject = null;
     setCameraActive(false);
-    lastScannedRef.current = null;
-    setAiPrediction('Kamera nonaktif');
-  }, []);
+  };
 
-  useEffect(() => { if (mode !== 'camera') matikanKamera(); }, [mode, matikanKamera]);
-
-  const tuangkanBahan = (nama: string) => {
-    if (bahanList.includes(nama) || isFull) return;
-    setIsBubbling(true);
-    setTimeout(() => setIsBubbling(false), 800);
+  const tuangkanBahan = (nama) => {
     const newList = [...bahanList, nama];
     setBahanList(newList);
     setFeedbackData(null);
-    setKandidatUntukTuang(null);
-    lastScannedRef.current = null; // Kosongkan kunci setelah dituang
-    
-    if (suaraAktif) bicara(`${nama} masuk ke dalam larutan.`);
-    if (newList.length === MAX) {
-      setTimeout(() => setShowHasilCampuran(true), 700);
-    }
-  };
-
-  const tutupFeedback = () => { 
-    setFeedbackData(null); 
-    setKandidatUntukTuang(null);
-    setTimeout(() => { lastScannedRef.current = null; }, 1000); // Jeda pengaktifan scanner pasca tutup pop-up
-  };
-
-  const resetSimulasi = () => {
-    setBahanList([]); setIsBubbling(false); setFeedbackData(null);
-    setShowHasilCampuran(false); setKandidatUntukTuang(null);
     lastScannedRef.current = null;
-    if (suaraAktif) bicara('Laboratorium dibersihkan.');
+    if (newList.length === MAX) setShowHasilCampuran(true);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
+  const resetTabungReaksi = () => {
+    setBahanList([]);
+    setWarnaCampuran('#BAE6FD');
+    setPHCampuran(7.0);
+    setShowHasilCampuran(false);
+    setFeedbackData(null);
+    lastScannedRef.current = null;
+  };
+
+  const handleDragStart = (e, namaBahan) => {
+    e.dataTransfer.setData("text/plain", namaBahan);
+  };
+
+  const handleDragOver = (e) => {
     e.preventDefault();
-    const zat = e.dataTransfer.getData('text/plain');
-    if (!zat || bahanList.includes(zat) || isFull) return;
-    const d = DAFTAR_BAHAN[zat];
-    if (d) { 
-      setFeedbackData({ bahan: zat, pH: d.pH, jenisZat: d.jenisZat, senyawa: d.senyawaDominan, dampak: d.dampakTubuh, hipotesis: d.hipotesis, aman: d.aman }); 
-      setKandidatUntukTuang(zat); 
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    const namaBahan = e.dataTransfer.getData("text/plain");
+    if (namaBahan && DAFTAR_BAHAN[namaBahan] && !bahanList.includes(namaBahan) && bahanList.length < MAX) {
+      const d = DAFTAR_BAHAN[namaBahan];
+      setFeedbackData({ bahan: namaBahan, pH: d.pH, jenisZat: d.jenisZat, senyawa: d.senyawaDominan, dampak: d.dampakTubuh, hipotesis: d.hipotesis, aman: d.aman });
     }
   };
-
-  const liquidH = isEmpty ? 0 : Math.min(28 + bahanList.length * 20, 82);
-  const aman = bahanList.map(n => DAFTAR_BAHAN[n]).every(d => d?.aman);
-  const k = pHKesimpulan(pHCampuran, aman);
-  const pHColor = pHCampuran < 4.5 ? '#EF4444' : pHCampuran > 7.5 ? '#3B82F6' : '#10B981';
 
   return (
-    <div style={{ width: '100%', fontFamily: "system-ui, sans-serif", backgroundColor: '#fff', padding: '10px' }}>
+    <div style={{ maxWidth: '1050px', margin: '0 auto', fontFamily: 'system-ui', padding: '20px', color: '#1E293B', backgroundColor: '#FAFAFA', borderRadius: '16px' }}>
+      
+      {/* HEADER NAVBAR DENGAN LOGO VIREXA */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '30px', backgroundColor: '#FFF', padding: '12px 20px', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', flexWrap: 'wrap', gap: '16px' }}>
+        {/* Sisi Kiri: Logo Component */}
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <img 
+            src="REAC3VISION.png" 
+            alt="VIREXA Logo" 
+            style={{ height: '55px', width: 'auto', objectFit: 'contain' }} 
+          />
+        </div>
 
-      {feedbackData && kandidatUntukTuang && (
-        <FeedbackPopup data={feedbackData} suaraAktif={suaraAktif} onClose={tutupFeedback} onTuang={() => tuangkanBahan(kandidatUntukTuang)} />
-      )}
+        {/* Sisi Kanan: Progress Steps Indicator */}
+        <div style={{ display: 'flex', gap: '16px', fontSize: '12px', fontWeight: 'bold' }}>
+          {["Identitas", "Pre-Test", "Materi & Kuis", "Virtual Lab", "Isi LKPD", "Post-Test"].map((name, idx) => (
+            <div key={idx} style={{ color: step === idx + 1 ? '#4F46E5' : '#94A3B8', borderBottom: step === idx + 1 ? '3px solid #4F46E5' : 'none', paddingBottom: '6px', transition: 'all 0.2s' }}>
+              {idx + 1}. {name}
+            </div>
+          ))}
+        </div>
+      </div>
 
-      {showHasilCampuran && (
-        <HasilCampuranPopup bahanList={bahanList} pH={pHCampuran} warna={warnaCampuran} suaraAktif={suaraAktif} onClose={() => setShowHasilCampuran(false)} />
-      )}
-
-      <div style={{ background: 'linear-gradient(135deg, #F8F9FF, #EEF2FF)', border: '1px solid #E0E7FF', borderRadius: '16px', padding: '16px', marginBottom: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <div style={{ fontSize: '16px', fontWeight: '900', color: '#111' }}>Lab Inovasi Sains VIREXA (CIRVIA)</div>
-            <div style={{ fontSize: '11px', color: '#6B7280' }}>Pindai Senyawa Kimia & Prediksi Kerusakan Organ Tubuh Manusia</div>
+      {/* STEP 1: IDENTITAS */}
+      {step === 1 && (
+        <div style={{ textAlign: 'center', padding: '50px 20px', backgroundColor: '#FFF', borderRadius: '16px', border: '1px solid #E2E8F0' }}>
+          <User size={56} style={{ color: '#4F46E5', marginBottom: '16px' }} />
+          <h2 style={{ fontSize: '24px', fontWeight: '800', margin: '0 0 8px' }}>Gerbang Identitas Platform VIREXA</h2>
+          <p style={{ color: '#64748B', marginBottom: '32px' }}>Silakan masukkan nama dan kelasmu sebelum mengakses menu laboratorium utama.</p>
+          <div style={{ maxWidth: '320px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <input type="text" placeholder="Masukkan Nama Lengkap" value={siswaNama} onChange={(e) => setSiswaNama(e.target.value)} style={{ padding: '12px 16px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '14px' }} />
+            <input type="text" placeholder="Masukkan Kelas (contoh: IX-A)" value={siswaKelas} onChange={(e) => setSiswaKelas(e.target.value)} style={{ padding: '12px 16px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '14px', marginBottom: '12px' }} />
+            <button disabled={!siswaNama || !siswaKelas} onClick={() => setStep(2)} style={{ backgroundColor: '#4F46E5', color: 'white', padding: '12px', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', opacity: (!siswaNama || !siswaKelas) ? 0.6 : 1 }}>Masuk Menu Utama</button>
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button onClick={() => { setSuaraAktif(v => !v); window.speechSynthesis?.cancel(); }} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #E5E7EB', backgroundColor: suaraAktif ? '#EEF2FF' : '#FFF', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}>
-              {suaraAktif ? '🔊 Audio Aktif' : '🔇 Audio Mati'}
-            </button>
-            {(['camera','dragdrop'] as const).map(m => (
-              <button key={m} onClick={() => setMode(m)} style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', border: mode === m ? '2px solid #6366F1' : '1px solid #E5E7EB', backgroundColor: mode === m ? '#EEF2FF' : '#fff' }}>
-                {m === 'camera' ? 'Kamera AI' : 'Drag & Drop'}
-              </button>
+        </div>
+      )}
+
+      {/* STEP 2: PRETEST */}
+      {step === 2 && (
+        <div style={{ backgroundColor: '#FFF', padding: '32px', borderRadius: '16px', border: '1px solid #E2E8F0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+            <Brain size={40} style={{ color: '#4F46E5' }} />
+            <div>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 'bold' }}>Langkah 2: Pre-Test Kemampuan Awal</h3>
+              <p style={{ margin: 0, color: '#64748B', fontSize: '13px' }}>Evaluasi awal penentuan kompetensi pemahaman sebelum aktivitas praktikum.</p>
+            </div>
+          </div>
+          <hr style={{ border: 'none', borderTop: '1px solid #E2E8F0', margin: '20px 0' }} />
+          <div style={{ margin: '20px 0', padding: '20px', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+            <p style={{ fontWeight: 'bold', margin: '0 0 12px', fontSize: '15px' }}>1. Larutan yang memiliki tingkat derajat keasaman (pH) di bawah nilai 7.0 secara ilmiah diklasifikasikan sebagai zat?</p>
+            {["Asam", "Basa", "Netral"].map((opt, i) => (
+              <label key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '10px 0', cursor: 'pointer', fontSize: '14px' }}>
+                <input type="radio" name="pre1" onChange={() => setSkorPretest(100)} /> {opt}
+              </label>
             ))}
           </div>
+          <button onClick={() => setStep(3)} style={{ backgroundColor: '#4F46E5', color: 'white', padding: '12px 24px', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Simpan Jawaban & Lanjut</button>
         </div>
-      </div>
+      )}
 
-      <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-        
-        {/* KOLOM KIRI: INPUT SENSOR */}
-        <div style={{ flex: '1.2', minWidth: '300px', borderRadius: '16px', padding: '16px', border: '1px solid #F0F0F0' }}>
-          {mode === 'camera' ? (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                <span style={{ fontSize: '11px', fontWeight: '700', color: '#374151' }}>DETEKSI COMPUTER VISION</span>
-                <span style={{ fontSize: '11px', color: '#065F46', fontWeight: '700' }}>{aiPrediction}</span>
-              </div>
+      {/* STEP 3: MATERI INTERAKTIF & KUIS PARSIAL */}
+      {step === 3 && (
+        <div style={{ backgroundColor: '#FFF', padding: '32px', borderRadius: '16px', border: '1px solid #E2E8F0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 'bold' }}>Langkah 3: Jalur Belajar Asam & Basa Klasikal</h3>
+              <p style={{ margin: 0, color: '#64748B', fontSize: '13px' }}>Silakan pilih menu pembahasan bersama Guru. Selesaikan kuis pengulangan di setiap akhir materi.</p>
+            </div>
+          </div>
+          
+          <div style={{ display: 'flex', gap: '20px', margin: '24px 0' }}>
+            <div onClick={() => setMateriPilihan('asam')} style={{ flex: 1, padding: '24px', borderRadius: '16px', border: materiPilihan === 'asam' ? '2px solid #EF4444' : '1px solid #FCA5A5', backgroundColor: '#FEF2F2', cursor: 'pointer' }}>
+              <h4 style={{ margin: '0 0 6px', color: '#991B1B' }}>🔴 Menu Materi Asam (Sisi Kiri)</h4>
+              <p style={{ fontSize: '13px', margin: 0, color: '#7F1D1D' }}>Pembahasan karakteristik cuka apel, cola, yogurt, serta efek destruksi dinding gastrointestinal lambung.</p>
+              {materiSelesai.asam && <div style={{ color: '#166534', fontWeight: 'bold', fontSize: '13px', marginTop: '12px' }}>✅ Selesai + Kuis Asam</div>}
+            </div>
+            
+            <div onClick={() => setMateriPilihan('basa')} style={{ flex: 1, padding: '24px', borderRadius: '16px', border: materiPilihan === 'basa' ? '2px solid #3B82F6' : '1px solid #93C5FD', backgroundColor: '#EFF6FF', cursor: 'pointer' }}>
+              <h4 style={{ margin: '0 0 6px', color: '#1E40AF' }}>🔵 Menu Materi Basa & Netral (Sisi Kanan)</h4>
+              <p style={{ fontSize: '13px', margin: 0, color: '#1E3A8A' }}>Pembahasan mineral air kelapa, air murni, sediaan alkali, serta sistem netralisasi regulasi filtrasi urin ginjal.</p>
+              {materiSelesai.basa && <div style={{ color: '#166534', fontWeight: 'bold', fontSize: '13px', marginTop: '12px' }}>✅ Selesai + Kuis Basa</div>}
+            </div>
+          </div>
 
-              <div style={{ backgroundColor: '#0F172A', borderRadius: '12px', aspectRatio: '4/3', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', position: 'relative', marginBottom: '12px' }}>
-                {cameraActive ? (
-                  <>
-                    <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
-                    <button onClick={matikanKamera} style={{ position: 'absolute', top: '10px', right: '10px', backgroundColor: '#EF4444', color: '#fff', border: 'none', padding: '4px 8px', borderRadius: '6px', fontSize: '10px', fontWeight: '700', cursor: 'pointer' }}>
-                      Nonaktifkan Kamera
-                    </button>
-                  </>
-                ) : (
-                  <div style={{ textAlign: 'center', padding: '20px' }}>
-                    <p style={{ color: '#94A3B8', fontSize: '12px', marginBottom: '10px' }}>Gunakan webcam untuk memindai kartu reagen fisik produk.</p>
-                    <button onClick={aktifkanKamera} style={{ backgroundColor: '#6366F1', color: '#fff', border: 'none', padding: '10px 16px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer' }}>
-                      Buka Scanner Kamera
-                    </button>
+          {materiPilihan && (
+            <div style={{ border: '1px solid #CBD5E1', padding: '24px', borderRadius: '16px', backgroundColor: '#F8FAFC' }}>
+              <h5 style={{ textTransform: 'uppercase', color: '#4F46E5', margin: '0 0 6px', fontSize: '14px', fontWeight: 'bold' }}>Fokus Pembelajaran Aktif: {materiPilihan}</h5>
+              
+              <div style={{ backgroundColor: '#FFF', padding: '20px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+                <div style={{ fontWeight: 'bold', marginBottom: '12px', color: '#0F172A' }}>🧪 Pengulangan Soal Singkat Materi {materiPilihan}:</div>
+                {(materiPilihan === 'asam' ? SOAL_ASAM : SOAL_BASA).map((item, sIdx) => (
+                  <div key={sIdx} style={{ marginBottom: '18px', fontSize: '14px' }}>
+                    <p style={{ fontWeight: 'bold', margin: '0 0 8px', color: '#334155' }}>{sIdx + 1}. {item.q}</p>
+                    {item.a.map((opt, oIdx) => (
+                      <label key={oIdx} style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '6px 0', marginLeft: '12px', cursor: 'pointer' }}>
+                        <input type="radio" name={`q_${materiPilihan}_${sIdx}`} onChange={() => setJawabanKuis(v => ({...v, [`${materiPilihan}_${sIdx}`]: oIdx}))} /> {opt}
+                      </label>
+                    ))}
                   </div>
-                )}
+                ))}
+                <button onClick={() => {
+                  setMateriSelesai(v => ({ ...v, [materiPilihan]: true }));
+                  setMateriPilihan(null);
+                }} style={{ backgroundColor: '#10B981', color: 'white', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' }}>
+                  Kunci & Selesaikan Kuis {materiPilihan}
+                </button>
               </div>
-
-              <div style={{ padding: '10px', backgroundColor: '#F8F9FF', borderRadius: '10px' }}>
-                <div style={{ fontSize: '10px', fontWeight: '700', color: '#6366F1', marginBottom: '6px' }}>FAKULTATIF / SIMULASI KLIK MANUAL</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {Object.entries(DAFTAR_BAHAN).map(([nama, d]) => (
-                    <button key={nama} disabled={bahanList.includes(nama) || isFull} onClick={() => { setFeedbackData({ bahan: nama, pH: d.pH, jenisZat: d.jenisZat, senyawa: d.senyawaDominan, dampak: d.dampakTubuh, hipotesis: d.hipotesis, aman: d.aman }); setKandidatUntukTuang(nama); }} style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '6px', cursor: 'pointer', backgroundColor: bahanList.includes(nama) ? '#E5E7EB' : '#FFF', border: '1px solid #D1D5DB' }}>
-                      {d.icon} {nama}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          ) : (
-            <div onDragOver={e => e.preventDefault()} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-              {Object.entries(DAFTAR_BAHAN).map(([nama, data]) => (
-                <div key={nama} draggable={!bahanList.includes(nama) && !isFull} onDragStart={e => e.dataTransfer.setData('text/plain', nama)} onClick={() => { if (!bahanList.includes(nama) && !isFull) { setFeedbackData({ bahan: nama, pH: data.pH, jenisZat: data.jenisZat, senyawa: data.senyawaDominan, dampak: data.dampakTubuh, hipotesis: data.hipotesis, aman: data.aman }); setKandidatUntukTuang(nama); } }} style={{ padding: '12px', borderRadius: '10px', textAlign: 'center', border: '2px dashed #6366F1', backgroundColor: '#F0F4FF', cursor: 'grab' }}>
-                  <div style={{ fontSize: '20px' }}>{data.icon}</div>
-                  <div style={{ fontWeight: '700', fontSize: '12px' }}>{nama}</div>
-                </div>
-              ))}
             </div>
           )}
+
+          {materiSelesai.asam && materiSelesai.basa ? (
+            <div style={{ marginTop: '32px', textAlign: 'center', backgroundColor: '#ECFDF5', padding: '20px', borderRadius: '16px', border: '1px solid #A7F3D0' }}>
+              <p style={{ color: '#065F46', fontWeight: 'bold', margin: '0 0 14px', fontSize: '15px' }}>🎉 Bagus! Seluruh materi paparan dan kuis ringkas valid selesai dibahas.</p>
+              <button onClick={() => setStep(4)} style={{ backgroundColor: '#4F46E5', color: 'white', padding: '14px 28px', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>Masuk Ruang Praktikum Virtual <ArrowRight size={16} /></button>
+            </div>
+          ) : (
+            <p style={{ fontSize: '12px', color: '#94A3B8', textAlign: 'center', marginTop: '20px', marginBottom: 0 }}>*Kedua menu navigasi materi (Asam & Basa) wajib ditinjau dan dikunci kuisnya bersama Guru.</p>
+          )}
         </div>
+      )}
 
-        {/* KOLOM KANAN: TABUNG REAKSI & PENGAMATAN ORGAN */}
-        <div style={{ flex: '1', minWidth: '280px', borderRadius: '16px', padding: '16px', border: '1px solid #F0F0F0', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-            <span style={{ fontSize: '11px', fontWeight: '700', color: '#374151' }}>TABUNG REAKSI</span>
-            <button onClick={resetSimulasi} style={{ fontSize: '11px', color: '#EF4444', background: 'none', border: 'none', cursor: 'pointer', fontWeight: '700' }}>✕ Reset</button>
+      {/* STEP 4: LABORATORIUM VIRTUAL */}
+      {step === 4 && (
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 'bold' }}>Langkah 4: Meja Eksperimen Imersif VIREXA</h3>
+              <p style={{ margin: 0, color: '#64748B', fontSize: '13px' }}>Scan kartu marker reagen dengan AI, atau gunakan interaksi seret (drag and drop) bahan ke tabung reaksi.</p>
+            </div>
+            <button onClick={() => setStep(5)} style={{ backgroundColor: '#10B981', color: 'white', padding: '10px 20px', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Selesai Praktikum & Isi LKPD 📝</button>
           </div>
 
-          <div onDragOver={e => e.preventDefault()} onDrop={handleDrop} style={{ flex: 1, backgroundColor: '#F8FAFF', border: '1px dashed #CBD5E1', borderRadius: '12px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px', minHeight: '220px', position: 'relative' }}>
-            
-            {/* Liquid SVG */}
-            <div style={{ position: 'relative' }}>
-              <svg width="80" height="160" viewBox="0 0 110 220" fill="none">
-                <defs>
-                  <clipPath id="clipTubing"><path d="M20 10 L20 155 Q20 195 55 195 Q90 195 90 155 L90 10 Z"/></clipPath>
-                </defs>
-                <path d="M20 10 L20 155 Q20 195 55 195 Q90 195 90 155 L90 10 Z" fill="rgba(240,245,255,0.2)" stroke="#94A3B8" strokeWidth="3"/>
-                <g clipPath="url(#clipTubing)">
-                  <rect x="20" y={195-(175*liquidH/100)} width="70" height={175*liquidH/100} fill={warnaCampuran} style={{ transition: 'all 0.5s ease' }}/>
-                </g>
-                <rect x="16" y="6" width="78" height="10" rx="5" fill="#CBD5E1"/>
-              </svg>
+          {/* PREMIUM CARDS MODAL INTERACTIVE */}
+          {feedbackData && (
+            <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.7)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+              <div style={{ backgroundColor: 'white', padding: '30px', borderRadius: '24px', maxWidth: '440px', width: '100%', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', border: '1px solid #E2E8F0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                  <div style={{ fontSize: '36px', backgroundColor: '#F1F5F9', padding: '10px', borderRadius: '16px' }}>{DAFTAR_BAHAN[feedbackData.bahan]?.icon}</div>
+                  <div>
+                    <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 'bold', color: '#4F46E5', backgroundColor: '#EEF2FF', padding: '2px 8px', borderRadius: '4px' }}>Zat Teranalisis AI</span>
+                    <h4 style={{ margin: '4px 0 0', fontSize: '20px', fontWeight: '800', color: '#0F172A' }}>{feedbackData.bahan}</h4>
+                  </div>
+                </div>
+                
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', margin: '20px 0' }}>
+                  <div style={{ backgroundColor: '#F8FAFC', padding: '12px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
+                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>SKALA pH INDIKATOR</div>
+                    <div style={{ fontSize: '16px', fontWeight: 'bold', color: feedbackData.aman ? '#059669' : '#DC2626', marginTop: '2px' }}>{feedbackData.pH} ({feedbackData.jenisZat})</div>
+                  </div>
+                  <div style={{ backgroundColor: '#F8FAFC', padding: '12px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
+                    <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>SENYAWA DOMINAN</div>
+                    <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#334155', marginTop: '4px' }}>{feedbackData.senyawa}</div>
+                  </div>
+                </div>
+
+                <div style={{ backgroundColor: '#FFFBEB', padding: '12px 16px', borderRadius: '12px', border: '1px solid #FEF3C7', fontSize: '13px', marginBottom: '24px' }}>
+                  <strong style={{ color: '#D97706', display: 'block', marginBottom: '2px' }}>💡 Karakterisasi Hipotesis:</strong>
+                  {feedbackData.hipotesis}
+                </div>
+
+                <div style={{ display: 'flex', gap: '12px' }}>
+                  <button onClick={() => { setFeedbackData(null); lastScannedRef.current = null; }} style={{ flex: 1, padding: '12px', borderRadius: '8px', border: '1px solid #CBD5E1', backgroundColor: '#FFF', color: '#64748B', fontWeight: '600', cursor: 'pointer' }}>Batal</button>
+                  <button onClick={() => tuangkanBahan(feedbackData.bahan)} style={{ flex: 2, padding: '12px', backgroundColor: '#4F46E5', color: 'white', borderRadius: '8px', border: 'none', fontWeight: 'bold', cursor: 'pointer' }}>Tuangkan ke Tabung Reaksi ⚗️</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL HASIL CAMPURAN REAKSI */}
+          {showHasilCampuran && (
+            <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.8)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+              <div style={{ backgroundColor: 'white', padding: '32px', borderRadius: '24px', maxWidth: '480px', width: '100%', boxShadow: '0 25px 50px -12 rgba(0,0,0,0.25)' }}>
+                <h3 style={{ textAlign: 'center', margin: '0 0 4px', fontWeight: '800', fontSize: '22px' }}>🧪 Hasil Reaksi Netralisasi Campuran</h3>
+                <div style={{ backgroundColor: '#EEF2FF', padding: '16px', borderRadius: '16px', textAlign: 'center', marginBottom: '20px' }}>
+                  <div style={{ fontSize: '11px', color: '#4F46E5', fontWeight: 'bold' }}>RATA-RATA DERAJAT pH AKHIR</div>
+                  <div style={{ fontSize: '36px', fontWeight: '900', color: '#3730A3' }}>pH {pHCampuran.toFixed(1)}</div>
+                </div>
+                <VisualisasiOrgan bahanList={bahanList} pH={pHCampuran} />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '24px' }}>
+                  <button onClick={resetTabungReaksi} style={{ padding: '12px', backgroundColor: '#EF4444', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}><Trash2 size={16}/> Bersihkan Lab</button>
+                  <button onClick={() => setShowHasilCampuran(false)} style={{ padding: '12px', backgroundColor: '#4F46E5', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Lihat Meja Lab Kembali</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MAIN LAB PANEL */}
+          <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
+            <div style={{ flex: '1.2', border: '1px solid #E2E8F0', backgroundColor: '#FFF', borderRadius: '16px', padding: '20px' }}>
+              <div style={{ display: 'flex', backgroundColor: '#F1F5F9', padding: '4px', borderRadius: '8px', marginBottom: '16px' }}>
+                <button onClick={() => { setMode('camera'); resetTabungReaksi(); }} style={{ flex: 1, padding: '8px', border: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '13px', cursor: 'pointer', backgroundColor: mode === 'camera' ? '#FFF' : 'transparent', color: mode === 'camera' ? '#4F46E5' : '#64748B' }}>📷 Deep Learning Camera AI</button>
+                <button onClick={() => { setMode('dragdrop'); matikanKamera(); resetTabungReaksi(); }} style={{ flex: 1, padding: '8px', border: 'none', borderRadius: '6px', fontWeight: 'bold', fontSize: '13px', cursor: 'pointer', backgroundColor: mode === 'dragdrop' ? '#FFF' : 'transparent', color: mode === 'dragdrop' ? '#4F46E5' : '#64748B' }}>🖐️ Interaksi Drag & Drop</button>
+              </div>
+
+              {mode === 'camera' ? (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '11px', fontWeight: 'bold' }}>
+                    <span>KLASIFIKASI CITRA MODEL:</span>
+                    <span style={{ color: '#4F46E5' }}>{aiPrediction}</span>
+                  </div>
+                  <div style={{ backgroundColor: '#0F172A', borderRadius: '12px', aspectRatio: '4/3', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', position: 'relative' }}>
+                    {cameraActive ? (
+                      <>
+                        <video ref={videoRef} autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
+                        <button onClick={matikanKamera} style={{ position: 'absolute', top: '12px', right: '12px', backgroundColor: '#EF4444', color: 'white', border: 'none', padding: '6px 12px', borderRadius: '6px', fontSize: '11px', cursor: 'pointer' }}>Matikan Sensor Kamera</button>
+                      </>
+                    ) : (
+                      <div style={{ textAlign: 'center' }}>
+                        <Camera size={40} style={{ color: '#64748B', marginBottom: '12px' }} />
+                        <button onClick={aktifkanKamera} style={{ backgroundColor: '#4F46E5', color: 'white', padding: '12px 24px', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Aktifkan Detektor Kamera AI</button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div style={{ fontSize: '11px', fontWeight: 'bold', color: '#64748B', marginBottom: '8px' }}>RAK UTENSIL REAGEN (SERET LOGO KE TABUNG):</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    {Object.entries(DAFTAR_BAHAN).map(([nama, d]) => {
+                      const isUsed = bahanList.includes(nama);
+                      return (
+                        <div key={nama} draggable={!isUsed && bahanList.length < MAX} onDragStart={(e) => handleDragStart(e, nama)} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px', borderRadius: '10px', border: '1px dashed #CBD5E1', backgroundColor: isUsed ? '#F1F5F9' : '#FFF', cursor: isUsed ? 'not-allowed' : 'grab', opacity: isUsed ? 0.5 : 1 }}>
+                          <span style={{ fontSize: '24px' }}>{d.icon}</span>
+                          <div>
+                            <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#1E293B' }}>{nama}</div>
+                            <div style={{ fontSize: '11px', color: '#64748B' }}>pH {d.pH} • {d.jenisZat}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div style={{ marginTop: '10px', fontSize: '11px', fontWeight: '700' }}>
-              {isEmpty ? 'Cairan Kosong' : `${bahanList.length}/${MAX} Zat Terlarut`}
+            <div style={{ flex: '1', border: '1px solid #E2E8F0', backgroundColor: '#FFF', borderRadius: '16px', padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                  <div style={{ fontWeight: 'bold', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}><Beaker size={16} color="#4F46E5"/> TABUNG SIMULASI</div>
+                  {bahanList.length > 0 && (
+                    <button onClick={resetTabungReaksi} style={{ border: 'none', backgroundColor: '#FEF2F2', color: '#EF4444', padding: '4px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}><RefreshCw size={12}/> Reset Tabung</button>
+                  )}
+                </div>
+
+                <div onDragOver={handleDragOver} onDrop={handleDrop} style={{ height: '170px', backgroundColor: '#F8FAFC', borderRadius: '12px', border: '2px dashed #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+                  <svg width="60" height="110" viewBox="0 0 110 220">
+                    <path d="M20 10 L20 155 Q20 195 55 195 Q90 195 90 155 L90 10 Z" fill="none" stroke="#94A3B8" strokeWidth="5"/>
+                    <path d="M22 80 L22 155 Q22 193 55 193 Q88 193 88 155 L88 80 Z" fill={bahanList.length ? warnaCampuran : 'transparent'} />
+                  </svg>
+                </div>
+              </div>
+              <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '12px' }}>
+                <VisualisasiOrgan bahanList={bahanList} pH={pHCampuran} />
+              </div>
             </div>
           </div>
-
-          {/* Indikator pH Campuran */}
-          <div style={{ marginTop: '12px', padding: '10px', border: '1px solid #F0F0F0', borderRadius: '10px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '4px' }}>
-              <span>Nilai pH Campuran:</span>
-              <span style={{ fontWeight: '900', color: pHColor }}>{isEmpty ? '7.0' : pHCampuran.toFixed(1)}</span>
-            </div>
-            <div style={{ position: 'relative', height: '6px', backgroundColor: '#E5E7EB', borderRadius: '3px' }}>
-              <div style={{ position: 'absolute', top: '50%', left: `${(pHCampuran/14)*100}%`, transform: 'translate(-50%,-50%)', width: '12px', height: '12px', borderRadius: '50%', backgroundColor: pHColor }} />
-            </div>
-          </div>
-
-          {/* MENAMPILKAN VISUALISASI AKTIVITAS ORGAN DI PANEL KANAN SECARA LIVE */}
-          <VisualisasiOrgan bahanList={bahanList} pH={pHCampuran} />
         </div>
+      )}
 
-      </div>
+      {/* STEP 5: ISI LKPD */}
+      {step === 5 && (
+        <div style={{ backgroundColor: '#FFF', padding: '32px', borderRadius: '16px', border: '1px solid #E2E8F0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
+            <FileText size={40} style={{ color: '#4F46E5' }} />
+            <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 'bold' }}>Langkah 5: Validasi LKPD Digital</h3>
+          </div>
+          <hr style={{ border: 'none', borderTop: '1px solid #E2E8F0', margin: '20px 0' }} />
+          <div style={{ margin: '20px 0' }}>
+            <label style={{ fontWeight: 'bold', display: 'block', marginBottom: '6px' }}>1. Analisis Reaksi Korosif Anatomi Organ:</label>
+            <textarea placeholder="Bagaimana dampak zat asam bagi organ dalam?" value={jawabanLKPD.analisis} onChange={e => setJawabanLKPD({...jawabanLKPD, analisis: e.target.value})} style={{ width: '100%', height: '90px', padding: '12px', borderRadius: '8px', border: '1px solid #CBD5E1' }} />
+          </div>
+          <div style={{ margin: '20px 0' }}>
+            <label style={{ fontWeight: 'bold', display: 'block', marginBottom: '6px' }}>2. Kesimpulan Ilmiah Terapan:</label>
+            <textarea placeholder="Tuliskan kesimpulan..." value={jawabanLKPD.kesimpulan} onChange={e => setJawabanLKPD({...jawabanLKPD, kesimpulan: e.target.value})} style={{ width: '100%', height: '90px', padding: '12px', borderRadius: '8px', border: '1px solid #CBD5E1' }} />
+          </div>
+          <button disabled={!jawabanLKPD.analisis || !jawabanLKPD.kesimpulan} onClick={() => setStep(6)} style={{ backgroundColor: '#4F46E5', color: 'white', padding: '14px 28px', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', opacity: (!jawabanLKPD.analisis || !jawabanLKPD.kesimpulan) ? 0.5 : 1 }}>Kirim LKPD & Lihat Hasil</button>
+        </div>
+      )}
+
+      {/* STEP 6: POST TEST FINISH */}
+      {step === 6 && (
+        <div style={{ textAlign: 'center', padding: '50px 20px', backgroundColor: '#F0FDF4', borderRadius: '16px', border: '1px solid #BBF7D0' }}>
+          <Award size={64} style={{ color: '#10B981', marginBottom: '16px' }} />
+          <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#14532D' }}>Sesi Pembelajaran Selesai!</h2>
+          <p style={{ color: '#166534' }}>Selamat {siswaNama}! Data kelas {siswaKelas} berhasil disimpan.</p>
+          <button onClick={() => { setStep(1); resetTabungReaksi(); setMateriSelesai({ asam: false, basa: false }); }} style={{ backgroundColor: '#10B981', color: 'white', padding: '14px 28px', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}>Ulangi Sesi</button>
+        </div>
+      )}
+
     </div>
   );
 }

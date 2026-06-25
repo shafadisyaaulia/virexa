@@ -112,7 +112,7 @@ export default function Home() {
 
           {/* Headline — Plumb style with italic mix */}
           <h1 style={{ fontSize: 'clamp(40px, 7vw, 72px)', fontWeight: '900', margin: '0 0 16px 0', lineHeight: '1.0', letterSpacing: '-2px', color: '#111827' }}>
-            Praktikum kimia<br />
+            Praktikum IPA<br />
             <em style={{ fontStyle: 'italic', fontWeight: '800', background: 'linear-gradient(135deg, #7C3AED, #6366F1, #3B82F6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text', letterSpacing: '-1px' }}>tanpa perlu takut.</em>
           </h1>
 
